@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: truestranger
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVER_SECRET
+        generateValue: true
+      - key: BLOCK_LINKS
+        value: "true"
+      - key: BLOCK_PHONE_NUMBERS
+        value: "true"
+      - key: MIN_MESSAGES_FOR_RATING
+        value: "4"
+      - key: AUTO_BAN_REPORT_THRESHOLD
+        value: "5"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

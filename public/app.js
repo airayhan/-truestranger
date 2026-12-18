@@ -1,0 +1,719 @@
+(() => {
+  const PRESET_TAGS = [
+    'RU', 'RUET', 'RMC', 'Rajshahi College', 'Rajshahi',
+    'DU', 'BUET', 'JU', 'CU', 'SUST', 'NSU', 'BRACU', 'Dhaka',
+    'Developer', 'Marketing', 'Designer', 'Freelancer', 'Business', 'Medical', 'Student'
+  ];
+
+  const STORAGE_KEYS = {
+    userId: 'ts_anon_user_id',
+    recoveryKey: 'ts_recovery_key',
+    myGender: 'ts_my_gender',
+    myTags: 'ts_my_tags',
+    targetGender: 'ts_target_gender',
+    targetTags: 'ts_target_tags',
+    theme: 'ts_theme',
+    agreed: 'ts_agreed'
+  };
+
+  const state = {
+    userId: localStorage.getItem(STORAGE_KEYS.userId) || null,
+    recoveryKey: localStorage.getItem(STORAGE_KEYS.recoveryKey) || null,
+    myGender: localStorage.getItem(STORAGE_KEYS.myGender) || 'any',
+    myTags: JSON.parse(localStorage.getItem(STORAGE_KEYS.myTags) || '[]'),
+    targetGender: localStorage.getItem(STORAGE_KEYS.targetGender) || 'any',
+    targetTags: JSON.parse(localStorage.getItem(STORAGE_KEYS.targetTags) || '[]'),
+    savedCodes: [],
+    trust: null,
+    currentMatchId: null,
+    previewInterval: null,
+    widenTimer: null,
+    typingTimer: null,
+    isTyping: false,
+    mySaveVote: false,
+    partnerWantsSave: false,
+    codeUnlocked: false,
+    feedbackPartnerId: null,
+    selectedVote: null
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const socket = io();
+
+  // --- Theme ---
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem(STORAGE_KEYS.theme, theme);
+    $('themeIcon').textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+  applyTheme(localStorage.getItem(STORAGE_KEYS.theme) || 'dark');
+  $('themeBtn').addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+
+  // --- Toast ---
+  let toastTimer = null;
+  function showToast(msg, duration = 3000) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
+  }
+
+  // --- View Switcher ---
+  function showView(viewId) {
+    ['lobbyView', 'searchingView', 'chatView'].forEach((id) => {
+      $(id).classList.toggle('hidden', id !== viewId);
+    });
+  }
+
+  // --- Format Trust Helpers ---
+  function formatTrustPill(trust) {
+    if (!trust || trust.totalVotes === 0) {
+      return { text: '🆕 New User', cls: 'new' };
+    }
+    if (trust.badge === 'trusted') {
+      return { text: `✅ ${trust.score}% Trusted`, cls: 'trusted' };
+    }
+    if (trust.badge === 'neutral') {
+      return { text: `🟡 ${trust.score}% Positive`, cls: 'neutral' };
+    }
+    if (trust.badge === 'risky') {
+      return { text: `⚠️ ${trust.score}% Low Trust`, cls: 'risky' };
+    }
+    return { text: `👍 ${trust.score}% (${trust.totalVotes})`, cls: 'new' };
+  }
+
+  function formatGender(g) {
+    if (g === 'male') return 'Male';
+    if (g === 'female') return 'Female';
+    return 'Unspecified';
+  }
+
+  function renderMyTrust() {
+    const badge = formatTrustPill(state.trust);
+    const pillEl = $('myTrustBadge');
+    pillEl.textContent = badge.text;
+    pillEl.className = `trust-pill ${badge.cls}`;
+
+    const chats = state.trust?.totalChats || 0;
+    const pos = state.trust?.positiveCount || 0;
+    const neg = state.trust?.negativeCount || 0;
+    $('myTrustMeta').textContent = `${chats} চ্যাট • 👍 ${pos} / 👎 ${neg}`;
+
+    $('myRecoveryKeyDisplay').textContent =
+      state.recoveryKey || 'আগের সেশন থেকে রিস্টোর করা (নতুন কোড তৈরি হয়নি)';
+  }
+
+  // --- Render Presets & Selected Tags ---
+  function renderTagSection(presetsElId, selectedElId, tagArray, storageKey) {
+    const presetsEl = $(presetsElId);
+    const selectedEl = $(selectedElId);
+    presetsEl.innerHTML = '';
+    selectedEl.innerHTML = '';
+
+    const lowerSet = new Set(tagArray.map((t) => t.toLowerCase()));
+
+    PRESET_TAGS.forEach((tag) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip' + (lowerSet.has(tag.toLowerCase()) ? ' selected' : '');
+      btn.textContent = tag;
+      btn.addEventListener('click', () => {
+        const idx = tagArray.findIndex((t) => t.toLowerCase() === tag.toLowerCase());
+        if (idx !== -1) {
+          tagArray.splice(idx, 1);
+        } else {
+          if (tagArray.length >= 6) {
+            showToast('সর্বোচ্চ ৬টি কিওয়ার্ড সিলেক্ট করা যাবে।');
+            return;
+          }
+          tagArray.push(tag);
+        }
+        localStorage.setItem(storageKey, JSON.stringify(tagArray));
+        renderTagSection(presetsElId, selectedElId, tagArray, storageKey);
+      });
+      presetsEl.appendChild(btn);
+    });
+
+    tagArray.forEach((tag, idx) => {
+      const pill = document.createElement('span');
+      pill.className = 'tag-pill';
+      pill.textContent = tag;
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.textContent = '✕';
+      rm.addEventListener('click', () => {
+        tagArray.splice(idx, 1);
+        localStorage.setItem(storageKey, JSON.stringify(tagArray));
+        renderTagSection(presetsElId, selectedElId, tagArray, storageKey);
+      });
+      pill.appendChild(rm);
+      selectedEl.appendChild(pill);
+    });
+  }
+
+  function addCustomTag(inputId, tagArray, presetsElId, selectedElId, storageKey) {
+    const input = $(inputId);
+    const raw = input.value.trim();
+    if (!raw) return;
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    for (const p of parts) {
+      if (tagArray.length >= 6) {
+        showToast('সর্বোচ্চ ৬টি কিওয়ার্ড যোগ করা যাবে।');
+        break;
+      }
+      if (!tagArray.some((t) => t.toLowerCase() === p.toLowerCase())) {
+        tagArray.push(p.slice(0, 28));
+      }
+    }
+    input.value = '';
+    localStorage.setItem(storageKey, JSON.stringify(tagArray));
+    renderTagSection(presetsElId, selectedElId, tagArray, storageKey);
+  }
+
+  function bindSegmented(groupId, initialVal, onChange) {
+    const group = $(groupId);
+    const buttons = group.querySelectorAll('.seg-btn');
+    buttons.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.val === initialVal);
+      btn.addEventListener('click', () => {
+        buttons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        onChange(btn.dataset.val);
+      });
+    });
+  }
+
+  bindSegmented('myGenderGroup', state.myGender, (val) => {
+    state.myGender = val;
+    localStorage.setItem(STORAGE_KEYS.myGender, val);
+  });
+
+  bindSegmented('targetGenderGroup', state.targetGender, (val) => {
+    state.targetGender = val;
+    localStorage.setItem(STORAGE_KEYS.targetGender, val);
+  });
+
+  renderTagSection('myTagPresets', 'mySelectedTags', state.myTags, STORAGE_KEYS.myTags);
+  renderTagSection('targetTagPresets', 'targetSelectedTags', state.targetTags, STORAGE_KEYS.targetTags);
+
+  $('addMyTagBtn').addEventListener('click', () =>
+    addCustomTag('myCustomTagInput', state.myTags, 'myTagPresets', 'mySelectedTags', STORAGE_KEYS.myTags)
+  );
+  $('myCustomTagInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCustomTag('myCustomTagInput', state.myTags, 'myTagPresets', 'mySelectedTags', STORAGE_KEYS.myTags);
+    }
+  });
+
+  $('addTargetTagBtn').addEventListener('click', () =>
+    addCustomTag('targetCustomTagInput', state.targetTags, 'targetTagPresets', 'targetSelectedTags', STORAGE_KEYS.targetTags)
+  );
+  $('targetCustomTagInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addCustomTag('targetCustomTagInput', state.targetTags, 'targetTagPresets', 'targetSelectedTags', STORAGE_KEYS.targetTags);
+    }
+  });
+
+  // --- Rules Agreement ---
+  const agreeBox = $('agreeRules');
+  const startBtn = $('startMatchBtn');
+  if (localStorage.getItem(STORAGE_KEYS.agreed) === '1') {
+    agreeBox.checked = true;
+    startBtn.disabled = false;
+  }
+  agreeBox.addEventListener('change', () => {
+    startBtn.disabled = !agreeBox.checked;
+    localStorage.setItem(STORAGE_KEYS.agreed, agreeBox.checked ? '1' : '0');
+  });
+
+  // --- Saved Codes Drawer ---
+  function renderSavedCodes() {
+    const badge = $('savedCountBadge');
+    badge.textContent = state.savedCodes.length;
+    badge.classList.toggle('hidden', state.savedCodes.length === 0);
+
+    const list = $('savedCodesList');
+    list.innerHTML = '';
+
+    if (state.savedCodes.length === 0) {
+      list.innerHTML = '<p class="modal-sub">এখনো কোনো স্ট্রেঞ্জার সেভ করা হয়নি। চ্যাট চলাকালীন দুইজনেই "Save" টিক দিলে কোড এখানে সেভ হবে।</p>';
+      return;
+    }
+
+    state.savedCodes.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'saved-item';
+
+      const info = document.createElement('div');
+      info.innerHTML = `<div class="saved-code">${escapeHtml(item.code)}</div><div class="saved-tags">${escapeHtml(item.partnerTags || 'Saved Stranger')}</div>`;
+
+      const actions = document.createElement('div');
+      actions.className = 'saved-actions';
+
+      const joinBtn = document.createElement('button');
+      joinBtn.className = 'small-btn';
+      joinBtn.textContent = 'Chat';
+      joinBtn.addEventListener('click', () => {
+        $('savedModal').classList.add('hidden');
+        joinByStrangerCode(item.code);
+      });
+
+      const burnBtn = document.createElement('button');
+      burnBtn.className = 'small-btn';
+      burnBtn.style.color = '#f87171';
+      burnBtn.textContent = 'Burn';
+      burnBtn.addEventListener('click', () => {
+        if (!confirm(`কোড ${item.code} চিরতরে মুছে ফেলতে চাও?`)) return;
+        socket.emit('code:burn', { code: item.code }, (res) => {
+          if (res?.ok) {
+            state.savedCodes = state.savedCodes.filter((c) => c.code !== item.code);
+            renderSavedCodes();
+            showToast('স্ট্রেঞ্জার কোড স্থায়ীভাবে মুছে ফেলা হয়েছে।');
+          } else {
+            showToast(res?.reason || 'ডিলিট করা যায়নি।');
+          }
+        });
+      });
+
+      actions.append(joinBtn, burnBtn);
+      row.append(info, actions);
+      list.appendChild(row);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // --- Modals ---
+  $('savedBtn').addEventListener('click', () => {
+    renderSavedCodes();
+    $('savedModal').classList.remove('hidden');
+  });
+  $('profileBtn').addEventListener('click', () => $('profileModal').classList.remove('hidden'));
+  $('openRecoveryQuick').addEventListener('click', () => $('profileModal').classList.remove('hidden'));
+
+  document.querySelectorAll('.close-x').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $(btn.dataset.close).classList.add('hidden');
+    });
+  });
+
+  $('copyRecoveryBtn').addEventListener('click', async () => {
+    if (!state.recoveryKey) {
+      showToast('রিকাভারি কোড কপি করার জন্য পাওয়া যায়নি।');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(state.recoveryKey);
+      showToast('Recovery Key কপি করা হয়েছে! নিরাপদে সেভ করে রাখো।');
+    } catch {
+      showToast('কপি করা যায়নি, ম্যানুয়ালি সিলেক্ট করে কপি করো।');
+    }
+  });
+
+  $('restoreKeyBtn').addEventListener('click', () => {
+    const key = $('restoreKeyInput').value.trim().toUpperCase();
+    if (!key) return;
+    socket.emit('auth:restore', { recoveryKey: key }, (res) => {
+      if (!res?.ok) {
+        showToast(res?.reason || 'রিস্টোর ব্যর্থ হয়েছে।');
+        return;
+      }
+      state.userId = res.userId;
+      state.recoveryKey = key;
+      state.trust = res.trust;
+      state.savedCodes = res.savedCodes || [];
+      localStorage.setItem(STORAGE_KEYS.userId, res.userId);
+      localStorage.setItem(STORAGE_KEYS.recoveryKey, key);
+      renderMyTrust();
+      renderSavedCodes();
+      $('restoreKeyInput').value = '';
+      $('profileModal').classList.add('hidden');
+      showToast('অ্যাকাউন্ট ও ট্রাস্ট স্কোর সফলভাবে রিস্টোর হয়েছে!');
+    });
+  });
+
+  // --- Auth Init on Connect ---
+  socket.on('connect', () => {
+    socket.emit('auth:init', { userId: state.userId }, (res) => {
+      if (!res?.ok) return;
+      state.userId = res.userId;
+      localStorage.setItem(STORAGE_KEYS.userId, res.userId);
+      if (res.newRecoveryKey) {
+        state.recoveryKey = res.newRecoveryKey;
+        localStorage.setItem(STORAGE_KEYS.recoveryKey, res.newRecoveryKey);
+      }
+      state.trust = res.trust;
+      state.savedCodes = res.savedCodes || [];
+      renderMyTrust();
+      renderSavedCodes();
+    });
+  });
+
+  socket.on('online:count', (count) => {
+    $('onlineCount').textContent = count;
+  });
+
+  // --- Start Matching ---
+  startBtn.addEventListener('click', () => {
+    startMatching();
+  });
+
+  function startMatching() {
+    socket.emit(
+      'match:start',
+      {
+        myGender: state.myGender,
+        myTags: state.myTags,
+        targetGender: state.targetGender,
+        targetTags: state.targetTags
+      },
+      (res) => {
+        if (!res?.ok) {
+          showToast(res?.reason || 'ম্যাচিং শুরু করা যায়নি।');
+          return;
+        }
+        showView('searchingView');
+        $('searchingTitle').textContent = 'TrueStranger খোঁজা হচ্ছে...';
+        const filterDesc = state.targetTags.length
+          ? `টার্গেট কিওয়ার্ড: ${state.targetTags.join(', ')}`
+          : 'পুরো বাংলাদেশ থেকে ম্যাচ খোঁজা হচ্ছে';
+        $('searchingSubtitle').textContent = filterDesc;
+        $('widenSearchBtn').classList.add('hidden');
+
+        clearTimeout(state.widenTimer);
+        if (state.targetTags.length > 0 || state.targetGender !== 'any') {
+          state.widenTimer = setTimeout(() => {
+            $('widenSearchBtn').classList.remove('hidden');
+          }, 12000);
+        }
+      }
+    );
+  }
+
+  $('widenSearchBtn').addEventListener('click', () => {
+    socket.emit('match:widen', {}, (res) => {
+      if (res?.ok) {
+        $('widenSearchBtn').classList.add('hidden');
+        $('searchingSubtitle').textContent = 'এখন পুরো বাংলাদেশ থেকে সবাইকে খোঁজা হচ্ছে...';
+      }
+    });
+  });
+
+  $('cancelSearchBtn').addEventListener('click', () => {
+    clearTimeout(state.widenTimer);
+    socket.emit('match:cancel');
+    showView('lobbyView');
+  });
+
+  // --- Quick Code Reconnect ---
+  function joinByStrangerCode(codeRaw) {
+    const code = String(codeRaw || '').trim().toUpperCase();
+    if (!code) {
+      showToast('স্ট্রেঞ্জার কোড লিখো।');
+      return;
+    }
+    socket.emit('code:join', { code }, (res) => {
+      if (!res?.ok) {
+        showToast(res?.reason || 'কোড দিয়ে কানেক্ট করা যায়নি।');
+        return;
+      }
+      if (res.status === 'waiting') {
+        showView('searchingView');
+        $('searchingTitle').textContent = `প্রাইভেট রুম (${code})`;
+        $('searchingSubtitle').textContent = 'তোমার সেভ করা স্ট্রেঞ্জারের অনলাইনে আসার অপেক্ষায়...';
+        $('widenSearchBtn').classList.add('hidden');
+      }
+    });
+  }
+
+  $('quickCodeJoinBtn').addEventListener('click', () => {
+    joinByStrangerCode($('quickCodeInput').value);
+  });
+
+  // --- Pre-Chat Preview Popup ---
+  socket.on('match:preview', ({ matchId, timeoutMs, matchedTags, partner }) => {
+    clearTimeout(state.widenTimer);
+    state.currentMatchId = matchId;
+
+    const trustInfo = formatTrustPill(partner.trust);
+    $('previewScore').textContent = trustInfo.text;
+    $('previewStats').textContent = `${partner.trust.totalChats} চ্যাট • 👍 ${partner.trust.positiveCount} / 👎 ${partner.trust.negativeCount}`;
+    $('previewGender').textContent = formatGender(partner.gender);
+    $('previewGenderWarnRow').classList.toggle('hidden', !partner.trust.genderWarning);
+
+    const matchedEl = $('previewMatchedTags');
+    matchedEl.innerHTML = matchedTags.length
+      ? matchedTags.map((t) => `<span class="mini-tag matched">${escapeHtml(t)}</span>`).join('')
+      : '<span class="mini-tag">Bangladesh</span>';
+
+    const allEl = $('previewAllTags');
+    allEl.innerHTML = (partner.tags || []).length
+      ? partner.tags.map((t) => `<span class="mini-tag">${escapeHtml(t)}</span>`).join('')
+      : '<span class="mini-tag">কোনো ট্যাগ দেওয়া হয়নি</span>';
+
+    $('previewWaitNote').classList.add('hidden');
+    $('acceptPreviewBtn').disabled = false;
+    $('previewModal').classList.remove('hidden');
+
+    const fill = $('previewCountdownFill');
+    fill.style.width = '100%';
+    const start = Date.now();
+    clearInterval(state.previewInterval);
+    state.previewInterval = setInterval(() => {
+      const elapsed = Date.now() - start;
+      const pct = Math.max(0, 100 - (elapsed / timeoutMs) * 100);
+      fill.style.width = `${pct}%`;
+      if (pct <= 0) clearInterval(state.previewInterval);
+    }, 100);
+  });
+
+  $('acceptPreviewBtn').addEventListener('click', () => {
+    if (!state.currentMatchId) return;
+    $('acceptPreviewBtn').disabled = true;
+    $('previewWaitNote').classList.remove('hidden');
+    socket.emit('match:decision', { matchId: state.currentMatchId, accept: true });
+  });
+
+  $('skipPreviewBtn').addEventListener('click', () => {
+    if (!state.currentMatchId) return;
+    socket.emit('match:decision', { matchId: state.currentMatchId, accept: false });
+  });
+
+  socket.on('match:partner_accepted', () => {
+    if (!$('acceptPreviewBtn').disabled) {
+      showToast('অপরজন Accept করেছে! তুমি চাইলে Accept করো।', 2000);
+    }
+  });
+
+  socket.on('match:preview_cancelled', ({ reason, bySelf }) => {
+    clearInterval(state.previewInterval);
+    state.currentMatchId = null;
+    $('previewModal').classList.add('hidden');
+    showView('lobbyView');
+    if (reason === 'timeout') {
+      showToast('সময় শেষ হয়ে যাওয়ায় ম্যাচ বাতিল হয়েছে।');
+    } else if (!bySelf) {
+      showToast('অপরজন ম্যাচটি স্কিপ করেছে। আবার চেষ্টা করো!');
+    }
+  });
+
+  // --- Live Ephemeral Chat ---
+  socket.on('chat:started', ({ isCodeRoom, code, matchedTags, partner }) => {
+    clearInterval(state.previewInterval);
+    clearTimeout(state.widenTimer);
+    state.currentMatchId = null;
+    state.mySaveVote = false;
+    state.partnerWantsSave = false;
+    state.codeUnlocked = false;
+
+    $('previewModal').classList.add('hidden');
+    showView('chatView');
+
+    $('chatPartnerName').textContent = isCodeRoom ? `Saved Stranger (${code})` : 'TrueStranger';
+    const badge = formatTrustPill(partner.trust);
+    const trustEl = $('chatPartnerTrust');
+    trustEl.textContent = badge.text;
+    trustEl.className = `trust-pill small ${badge.cls}`;
+    $('chatPartnerGenderWarn').classList.toggle('hidden', !partner.trust.genderWarning);
+
+    const tagsEl = $('chatPartnerTags');
+    const tagList = [...new Set([...(matchedTags || []), ...(partner.tags || [])])].slice(0, 5);
+    tagsEl.innerHTML = tagList
+      .map((t) => {
+        const isMatched = (matchedTags || []).includes(t);
+        return `<span class="mini-tag ${isMatched ? 'matched' : ''}">${escapeHtml(t)}</span>`;
+      })
+      .join('');
+
+    const saveBtn = $('saveStrangerBtn');
+    saveBtn.classList.toggle('hidden', isCodeRoom);
+    saveBtn.classList.remove('active');
+    $('saveBtnIcon').textContent = '☐';
+    $('saveBanner').classList.add('hidden');
+
+    $('messagesList').innerHTML = '';
+    $('typingIndicator').classList.add('hidden');
+    appendSystemMsg(
+      isCodeRoom
+        ? `প্রাইভেট রুম (${code}) কানেক্ট হয়েছে! কথা বলো।`
+        : 'কানেক্ট হয়েছো! ভদ্রভাবে কথা বলো। ভালো লাগলে দুজনে "Save" টিক দিয়ে স্ট্রেঞ্জার কোড আনলক করতে পারো।'
+    );
+    $('chatInput').focus();
+  });
+
+  function appendSystemMsg(text) {
+    const el = document.createElement('div');
+    el.className = 'msg-system';
+    el.textContent = text;
+    $('messagesList').appendChild(el);
+    $('messagesList').scrollTop = $('messagesList').scrollHeight;
+  }
+
+  function appendChatMsg(text, who) {
+    const el = document.createElement('div');
+    el.className = `msg-bubble ${who}`;
+    el.textContent = text;
+    $('messagesList').appendChild(el);
+    $('messagesList').scrollTop = $('messagesList').scrollHeight;
+  }
+
+  $('chatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = $('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    socket.emit('chat:message', { text }, (res) => {
+      if (!res?.ok) {
+        showToast(res?.reason || 'মেসেজ পাঠানো যায়নি।');
+        return;
+      }
+      appendChatMsg(res.text, 'me');
+      input.value = '';
+      if (state.isTyping) {
+        state.isTyping = false;
+        socket.emit('chat:typing', { typing: false });
+      }
+    });
+  });
+
+  $('chatInput').addEventListener('input', () => {
+    if (!state.isTyping) {
+      state.isTyping = true;
+      socket.emit('chat:typing', { typing: true });
+    }
+    clearTimeout(state.typingTimer);
+    state.typingTimer = setTimeout(() => {
+      state.isTyping = false;
+      socket.emit('chat:typing', { typing: false });
+    }, 1500);
+  });
+
+  socket.on('chat:message', ({ text }) => {
+    $('typingIndicator').classList.add('hidden');
+    appendChatMsg(text, 'stranger');
+  });
+
+  socket.on('chat:typing', ({ typing }) => {
+    $('typingIndicator').classList.toggle('hidden', !typing);
+  });
+
+  // --- Mutual Save Stranger ---
+  $('saveStrangerBtn').addEventListener('click', () => {
+    if (state.codeUnlocked) return;
+    state.mySaveVote = !state.mySaveVote;
+    $('saveStrangerBtn').classList.toggle('active', state.mySaveVote);
+    $('saveBtnIcon').textContent = state.mySaveVote ? '☑' : '☐';
+    socket.emit('chat:toggle_save', { save: state.mySaveVote });
+    updateSaveBanner();
+  });
+
+  socket.on('chat:partner_save_state', ({ wantsSave }) => {
+    state.partnerWantsSave = wantsSave;
+    updateSaveBanner();
+  });
+
+  function updateSaveBanner() {
+    const banner = $('saveBanner');
+    if (state.codeUnlocked) return;
+    if (state.partnerWantsSave && !state.mySaveVote) {
+      banner.textContent = '✨ অপরজন তোমাকে সেভ করতে চায়! "Save" টিক দিলে স্ট্রেঞ্জার কোড আনলক হবে।';
+      banner.classList.remove('hidden');
+    } else if (state.mySaveVote && !state.partnerWantsSave) {
+      banner.textContent = '☑ তুমি Save টিক দিয়েছো — অপরজন টিক দিলেই স্ট্রেঞ্জার কোড তৈরি হবে।';
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+
+  socket.on('chat:code_unlocked', ({ code, partnerTags }) => {
+    state.codeUnlocked = true;
+    const banner = $('saveBanner');
+    banner.textContent = `🎉 স্ট্রেঞ্জার কোড আনলক হয়েছে: ${code} (তোমার Saved লিস্টে যোগ হয়েছে!)`;
+    banner.classList.remove('hidden');
+
+    if (!state.savedCodes.some((c) => c.code === code)) {
+      state.savedCodes.unshift({ code, partnerTags, createdAt: new Date().toISOString() });
+      renderSavedCodes();
+    }
+    appendSystemMsg(`🔗 মিউচুয়াল স্ট্রেঞ্জার কোড আনলক হয়েছে: ${code}`);
+    showToast(`স্ট্রেঞ্জার কোড ${code} সেভ হয়েছে!`, 4000);
+  });
+
+  $('endChatBtn').addEventListener('click', () => {
+    socket.emit('chat:end');
+  });
+
+  socket.on('chat:ended', ({ bySelf, canRate, partnerId }) => {
+    showView('lobbyView');
+    showToast(bySelf ? 'চ্যাট শেষ করেছো। সব মেসেজ মুছে গেছে।' : 'অপরজন চ্যাট শেষ করেছে। সব মেসেজ মুছে গেছে।');
+
+    if (canRate && partnerId) {
+      openFeedbackModal(partnerId);
+    }
+  });
+
+  // --- Post-Chat Binance-Style Feedback ---
+  function openFeedbackModal(partnerId) {
+    state.feedbackPartnerId = partnerId;
+    state.selectedVote = null;
+    $('votePositiveBtn').classList.remove('selected');
+    $('voteNegativeBtn').classList.remove('selected');
+    $('reportFakeGender').checked = false;
+    $('reportHarassment').checked = false;
+    $('submitFeedbackBtn').disabled = true;
+    $('feedbackModal').classList.remove('hidden');
+  }
+
+  $('votePositiveBtn').addEventListener('click', () => {
+    state.selectedVote = 'positive';
+    $('votePositiveBtn').classList.add('selected');
+    $('voteNegativeBtn').classList.remove('selected');
+    $('submitFeedbackBtn').disabled = false;
+  });
+
+  $('voteNegativeBtn').addEventListener('click', () => {
+    state.selectedVote = 'negative';
+    $('voteNegativeBtn').classList.add('selected');
+    $('votePositiveBtn').classList.remove('selected');
+    $('submitFeedbackBtn').disabled = false;
+  });
+
+  $('skipFeedbackBtn').addEventListener('click', () => {
+    $('feedbackModal').classList.add('hidden');
+  });
+
+  $('submitFeedbackBtn').addEventListener('click', () => {
+    if (!state.feedbackPartnerId || !state.selectedVote) return;
+    socket.emit(
+      'rating:submit',
+      {
+        partnerId: state.feedbackPartnerId,
+        vote: state.selectedVote,
+        fakeGender: $('reportFakeGender').checked,
+        harassment: $('reportHarassment').checked
+      },
+      (res) => {
+        $('feedbackModal').classList.add('hidden');
+        if (res?.ok) {
+          showToast('ধন্যবাদ! তোমার ট্রাস্ট ফিডব্যাক যোগ হয়েছে।');
+        } else {
+          showToast(res?.reason || 'ফিডব্যাক দেওয়া যায়নি।');
+        }
+      }
+    );
+  });
+})();

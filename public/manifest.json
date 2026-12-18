@@ -1,0 +1,18 @@
+{
+  "name": "TrueStranger — Bangladesh Anonymous Chat",
+  "short_name": "TrueStranger",
+  "description": "বাংলাদেশের ট্রাস্ট-স্কোরড ও কিওয়ার্ড-ম্যাচড অ্যানোনিমাস চ্যাট",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090b10",
+  "theme_color": "#090b10",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

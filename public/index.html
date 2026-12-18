@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TrueStranger — বাংলাদেশের ট্রাস্ট-ভেরিফায়েড অ্যানোনিমাস চ্যাট</title>
+  <meta name="description" content="পরিচয় গোপন রেখেই বাংলাদেশের ক্যাম্পাস ও পেশাভিত্তিক অ্যানোনিমাস চ্যাট। ট্রাস্ট স্কোর, কিওয়ার্ড ম্যাচিং ও স্ট্রেঞ্জার কোডসহ।" />
+  <meta name="theme-color" content="#090b10" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="online-pill" id="onlinePill">
+          <span class="pulse-dot"></span>
+          <span id="onlineCount">0</span> Online
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-btn" id="savedBtn" title="Saved Strangers" aria-label="Saved Strangers">
+          <span class="btn-emoji">🔗</span>
+          <span class="badge-count hidden" id="savedCountBadge">0</span>
+        </button>
+        <button class="icon-btn" id="profileBtn" title="My Trust & Recovery Key" aria-label="My Profile">
+          <span class="btn-emoji">🛡️</span>
+        </button>
+        <button class="icon-btn" id="themeBtn" title="Toggle Theme" aria-label="Toggle Theme">
+          <span class="btn-emoji" id="themeIcon">☀️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- VIEW 1: LOBBY / SETUP -->
+    <main id="lobbyView" class="view">
+      <section class="hero">
+        <div class="brand-badge">BANGLADESH • EPHEMERAL &amp; TRUST-SCORED</div>
+        <h1 class="brand-title">True<span class="accent">Stranger</span></h1>
+        <p class="brand-subtitle">পরিচয় গোপন, কিন্তু মানুষ আসল — ক্যাম্পাস, পেশা ও কিওয়ার্ড মিলিয়ে কথা বলো</p>
+      </section>
+
+      <!-- My Trust Summary Bar -->
+      <section class="card trust-strip" id="myTrustStrip">
+        <div class="trust-strip-left">
+          <span class="trust-pill new" id="myTrustBadge">🆕 New User</span>
+          <span class="trust-meta" id="myTrustMeta">০টি চ্যাট • কোনো রেটিং নেই</span>
+        </div>
+        <button class="text-btn" id="openRecoveryQuick">Recovery Key →</button>
+      </section>
+
+      <!-- Who I Am -->
+      <section class="card">
+        <div class="card-header">
+          <h2>১. তোমার পরিচয় (অ্যানোনিমাস ট্যাগ)</h2>
+          <span class="hint">ম্যাচ করার আগে অপরজন এই ট্যাগগুলো দেখবে</span>
+        </div>
+
+        <label class="field-label">তোমার জেন্ডার</label>
+        <div class="seg-group" id="myGenderGroup">
+          <button type="button" class="seg-btn active" data-val="any">বলতে চাই না</button>
+          <button type="button" class="seg-btn" data-val="male">Male</button>
+          <button type="button" class="seg-btn" data-val="female">Female</button>
+        </div>
+
+        <label class="field-label">তোমার ক্যাম্পাস / পেশা / ইন্টারেস্ট (সর্বোচ্চ ৬টি)</label>
+        <div class="chip-grid" id="myTagPresets"></div>
+        <div class="custom-tag-row">
+          <input type="text" id="myCustomTagInput" placeholder="নিজের কিওয়ার্ড লিখো (যেমন: Rajshahi, Photography)" maxlength="28" />
+          <button type="button" class="small-btn" id="addMyTagBtn">যোগ করো</button>
+        </div>
+        <div class="selected-tags" id="mySelectedTags"></div>
+      </section>
+
+      <!-- Who I Want To Talk To -->
+      <section class="card">
+        <div class="card-header">
+          <h2>২. কার সাথে কথা বলতে চাও?</h2>
+          <span class="hint">ফাঁকা রাখলে পুরো বাংলাদেশ থেকে ম্যাচ হবে</span>
+        </div>
+
+        <label class="field-label">টার্গেট জেন্ডার</label>
+        <div class="seg-group" id="targetGenderGroup">
+          <button type="button" class="seg-btn active" data-val="any">Anyone</button>
+          <button type="button" class="seg-btn" data-val="male">Male</button>
+          <button type="button" class="seg-btn" data-val="female">Female</button>
+        </div>
+
+        <label class="field-label">টার্গেট ক্যাম্পাস / পেশা / কিওয়ার্ড</label>
+        <div class="chip-grid" id="targetTagPresets"></div>
+        <div class="custom-tag-row">
+          <input type="text" id="targetCustomTagInput" placeholder="যেমন: RU বা Developer (ফাঁকা = All BD)" maxlength="28" />
+          <button type="button" class="small-btn" id="addTargetTagBtn">যোগ করো</button>
+        </div>
+        <div class="selected-tags" id="targetSelectedTags"></div>
+      </section>
+
+      <!-- Privacy & Rules -->
+      <section class="card privacy-card">
+        <div class="privacy-row">
+          <span>🔒</span>
+          <p><strong>জিরো মেসেজ স্টোরেজ:</strong> চ্যাট শেষ হওয়ার সাথে সাথেই সব মেসেজ সার্ভার থেকে চিরতরে মুছে যায়। লিংক ও ফোন নম্বর পাঠানো বন্ধ।</p>
+        </div>
+        <label class="agree-row">
+          <input type="checkbox" id="agreeRules" />
+          <span>আমি ১৮+ এবং ভদ্রভাবে চ্যাট করার নিয়ম মেনে চলবো</span>
+        </label>
+        <button id="startMatchBtn" class="primary-btn" disabled>Find TrueStranger</button>
+      </section>
+
+      <!-- Quick Reconnect by Stranger Code -->
+      <section class="card code-quick-card">
+        <div class="card-header">
+          <h2>🔗 স্ট্রেঞ্জার কোড দিয়ে রিকানেক্ট</h2>
+          <span class="hint">আগে সেভ করা স্ট্রেঞ্জারের সাথে প্রাইভেট রুমে ঢুকো</span>
+        </div>
+        <div class="custom-tag-row">
+          <input type="text" id="quickCodeInput" placeholder="যেমন: STR-7X9K-2M4P" maxlength="16" />
+          <button type="button" class="secondary-btn" id="quickCodeJoinBtn">কানেক্ট</button>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>TrueStranger • Built for Bangladesh 🇧🇩</p>
+      </footer>
+    </main>
+
+    <!-- VIEW 2: SEARCHING OVERLAY -->
+    <section id="searchingView" class="view hidden center-view">
+      <div class="radar-wrap">
+        <div class="radar-ring"></div>
+        <div class="radar-ring delay"></div>
+        <div class="radar-core">🔍</div>
+      </div>
+      <h2 id="searchingTitle">TrueStranger খোঁজা হচ্ছে...</h2>
+      <p class="searching-sub" id="searchingSubtitle">তোমার কিওয়ার্ড অনুযায়ী ম্যাচ খোঁজা হচ্ছে</p>
+      <div class="searching-actions">
+        <button id="widenSearchBtn" class="secondary-btn hidden">পুরো বাংলাদেশ থেকে খুঁজো</button>
+        <button id="cancelSearchBtn" class="danger-outline-btn">বাতিল করো</button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LIVE EPHEMERAL CHAT -->
+    <section id="chatView" class="view hidden chat-view">
+      <div class="chat-header">
+        <div class="chat-partner-info">
+          <div class="chat-partner-top">
+            <span class="partner-name" id="chatPartnerName">Stranger</span>
+            <span class="trust-pill small" id="chatPartnerTrust">🆕 New</span>
+            <span class="warn-pill hidden" id="chatPartnerGenderWarn">⚠️ Gender Reported</span>
+          </div>
+          <div class="chat-partner-tags" id="chatPartnerTags"></div>
+        </div>
+        <div class="chat-header-actions">
+          <button id="saveStrangerBtn" class="save-btn" title="মিউচুয়াল সেভ (দুইজনে টিক দিলে কোড আনলক হবে)">
+            <span id="saveBtnIcon">☐</span> Save
+          </button>
+          <button id="endChatBtn" class="end-btn">End</button>
+        </div>
+      </div>
+
+      <!-- Mutual Save Status Banner -->
+      <div id="saveBanner" class="save-banner hidden"></div>
+
+      <!-- Ephemeral Notice -->
+      <div class="ephemeral-bar">🔒 মেসেজ সার্ভারে সেভ হয় না • চ্যাট কাটলেই ডিলিট</div>
+
+      <!-- Messages Container -->
+      <div id="messagesList" class="messages-list"></div>
+
+      <!-- Typing Indicator -->
+      <div id="typingIndicator" class="typing-indicator hidden">Stranger লিখছে...</div>
+
+      <!-- Composer -->
+      <form id="chatForm" class="chat-composer" autocomplete="off">
+        <input type="text" id="chatInput" placeholder="মেসেজ লিখো..." maxlength="600" />
+        <button type="submit" class="send-btn" id="sendMsgBtn">পাঠাও</button>
+      </form>
+    </section>
+
+    <!-- MODAL 1: PRE-CHAT PREVIEW POPUP -->
+    <div id="previewModal" class="modal hidden">
+      <div class="modal-card preview-card">
+        <div class="preview-badge">✨ ম্যাচ পাওয়া গেছে!</div>
+        <h3>কথা বলার আগে প্রোফাইল দেখে নাও</h3>
+
+        <div class="preview-trust-box" id="previewTrustBox">
+          <div class="trust-big-score" id="previewScore">🆕 New User</div>
+          <div class="trust-stats" id="previewStats">০টি চ্যাট • কোনো ফিডব্যাক নেই</div>
+        </div>
+
+        <div class="preview-details">
+          <div class="detail-row">
+            <span class="detail-label">জেন্ডার:</span>
+            <span class="detail-val" id="previewGender">Unspecified</span>
+          </div>
+          <div class="detail-row hidden" id="previewGenderWarnRow">
+            <span class="warn-pill">⚠️ একাধিক ইউজার জেন্ডার ফেক রিপোর্ট করেছে</span>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">ম্যাচড কিওয়ার্ড:</span>
+            <div class="mini-chips" id="previewMatchedTags"></div>
+          </div>
+          <div class="detail-row">
+            <span class="detail-label">অন্যান্য ট্যাগ:</span>
+            <div class="mini-chips" id="previewAllTags"></div>
+          </div>
+        </div>
+
+        <div class="countdown-track">
+          <div class="countdown-fill" id="previewCountdownFill"></div>
+        </div>
+        <p class="preview-wait-note hidden" id="previewWaitNote">তুমি Accept করেছো — অপরজনের অপেক্ষায়...</p>
+
+        <div class="modal-actions">
+          <button id="skipPreviewBtn" class="danger-outline-btn">Skip</button>
+          <button id="acceptPreviewBtn" class="primary-btn">Accept &amp; Chat</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: POST-CHAT BINANCE-STYLE FEEDBACK -->
+    <div id="feedbackModal" class="modal hidden">
+      <div class="modal-card">
+        <h3>চ্যাট কেমন ছিল? (ট্রাস্ট ফিডব্যাক)</h3>
+        <p class="modal-sub">তোমার ফিডব্যাক অন্যদের আসল ও ভদ্র মানুষ চিনতে সাহায্য করবে।</p>
+
+        <div class="vote-row">
+          <button type="button" class="vote-btn positive" id="votePositiveBtn">👍 Genuine / ভালো</button>
+          <button type="button" class="vote-btn negative" id="voteNegativeBtn">👎 Fake / খারাপ</button>
+        </div>
+
+        <div class="report-checks">
+          <label class="check-row">
+            <input type="checkbox" id="reportFakeGender" />
+            <span>🚩 জেন্ডার ফেক মনে হয়েছে (Fake Gender Report)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="reportHarassment" />
+            <span>🚫 অশালীন আচরণ / স্প্যাম (Harassment)</span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button id="skipFeedbackBtn" class="secondary-btn">বাদ দাও</button>
+          <button id="submitFeedbackBtn" class="primary-btn" disabled>ফিডব্যাক দাও</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: SAVED STRANGERS -->
+    <div id="savedModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header-row">
+          <h3>🔗 সেভ করা স্ট্রেঞ্জাররা</h3>
+          <button class="close-x" data-close="savedModal">✕</button>
+        </div>
+        <p class="modal-sub">দুইজনে মিউচুয়াল টিক দিয়ে যে কোডগুলো আনলক করেছো, সেগুলো এখানে থাকবে।</p>
+        <div id="savedCodesList" class="saved-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL 4: MY PROFILE & RECOVERY KEY -->
+    <div id="profileModal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header-row">
+          <h3>🛡️ আমার ট্রাস্ট ও রিকাভারি কোড</h3>
+          <button class="close-x" data-close="profileModal">✕</button>
+        </div>
+        <p class="modal-sub">কোনো ইমেইল বা ফোন নম্বর ছাড়াই তোমার ট্রাস্ট স্কোর ও সেভ করা স্ট্রেঞ্জারদের সংরক্ষণ করো।</p>
+
+        <div class="recovery-box">
+          <label class="field-label">তোমার গোপন Recovery Key (কপি করে রাখো)</label>
+          <div class="recovery-row">
+            <code id="myRecoveryKeyDisplay">TS-XXXX-XXXX-XXXX</code>
+            <button type="button" class="small-btn" id="copyRecoveryBtn">Copy</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="recovery-restore">
+          <label class="field-label">অন্য ডিভাইস থেকে পুরোনো অ্যাকাউন্ট রিস্টোর করো</label>
+          <div class="custom-tag-row">
+            <input type="text" id="restoreKeyInput" placeholder="TS-XXXX-XXXX-XXXX" maxlength="22" />
+            <button type="button" class="secondary-btn" id="restoreKeyBtn">Restore</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
