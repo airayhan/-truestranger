@@ -1,4 +1,4 @@
-const CACHE_NAME = 'truestranger-shell-v3';
+const CACHE_NAME = 'truestranger-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/styles.css',

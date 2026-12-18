@@ -1,12 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#06b6d4"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1226"/>
+      <stop offset="100%" stop-color="#110b14"/>
     </linearGradient>
+    <linearGradient id="heart" x1="28" y1="28" x2="100" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff6b9d"/>
+      <stop offset="52%" stop-color="#e13d8c"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f43f8e" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#f43f8e" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <rect width="128" height="128" rx="30" fill="#0d1117"/>
-  <circle cx="64" cy="54" r="24" fill="url(#g)" opacity="0.22"/>
-  <path d="M40 54c0-13.3 10.7-24 24-24s24 10.7 24 24c0 9.6-5.7 17.9-13.9 21.7L64 96l-10.1-20.3C45.7 71.9 40 63.6 40 54z" fill="url(#g)"/>
-  <path d="M55 54l6 6 13-13" fill="none" stroke="#090b10" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="128" height="128" rx="30" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="46" fill="url(#glow)"/>
+  <path d="M64 99C64 99 28 75.5 28 49.5C28 36.2 38.6 26 51.4 26C58.6 26 64 30.1 64 35.2C64 30.1 69.4 26 76.6 26C89.4 26 100 36.2 100 49.5C100 75.5 64 99 64 99Z" fill="url(#heart)"/>
+  <path d="M47 45C44.2 46.8 42.5 49.8 42.5 53.5" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.45"/>
 </svg>
