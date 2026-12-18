@@ -1,5 +1,7 @@
 require('dotenv').config();
 const path = require('path');
+const fs = require('fs');
+const zlib = require('zlib');
 const http = require('http');
 const crypto = require('crypto');
 const express = require('express');
@@ -32,14 +34,79 @@ app.use(
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
         imgSrc: ["'self'", 'data:'],
-        connectSrc: ["'self'", 'ws:', 'wss:']
+        connectSrc: ["'self'", 'ws:', 'wss:'],
+        workerSrc: ["'self'"],
+        manifestSrc: ["'self'"]
       }
     }
   })
 );
 
 app.use(express.json({ limit: '16kb' }));
-app.use(express.static(path.join(__dirname, '..', 'public')));
+
+// Lightweight built-in gzip + cache middleware for static assets (zero extra dependencies)
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+const COMPRESSIBLE_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/manifest+json; charset=utf-8',
+  '.svg': 'image/svg+xml'
+};
+const gzipCache = new Map();
+
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (!acceptEnc.includes('gzip')) return next();
+
+  const reqPath = req.path === '/' ? '/index.html' : req.path;
+  const ext = path.extname(reqPath).toLowerCase();
+  const mime = COMPRESSIBLE_MIME[ext];
+  if (!mime) return next();
+
+  const fullPath = path.resolve(PUBLIC_DIR, '.' + reqPath);
+  if (!fullPath.startsWith(PUBLIC_DIR + path.sep)) return next();
+
+  fs.stat(fullPath, (err, stat) => {
+    if (err || !stat.isFile()) return next();
+    let entry = gzipCache.get(fullPath);
+    if (!entry || entry.mtimeMs !== stat.mtimeMs) {
+      try {
+        const raw = fs.readFileSync(fullPath);
+        const gz = zlib.gzipSync(raw, { level: 6 });
+        entry = { mtimeMs: stat.mtimeMs, gz, etag: `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"` };
+        gzipCache.set(fullPath, entry);
+      } catch {
+        return next();
+      }
+    }
+
+    const noCache = reqPath === '/index.html' || reqPath === '/sw.js';
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('ETag', entry.etag);
+    res.setHeader('Cache-Control', noCache ? 'no-cache' : 'public, max-age=3600');
+
+    if (req.headers['if-none-match'] === entry.etag) {
+      return res.status(304).end();
+    }
+    res.status(200).send(entry.gz);
+  });
+});
+
+app.use(
+  express.static(PUBLIC_DIR, {
+    etag: true,
+    maxAge: '1h',
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
+  })
+);
 
 app.get('/health', async (req, res) => {
   let dbPing = null;
@@ -268,21 +335,27 @@ function endRoom(roomId, endedBySocketId, reason = 'ended') {
     rememberPartner(sessB, room.aUserId);
   }
 
-  const canRate = !room.isCodeRoom && room.msgCount >= MIN_MESSAGES_FOR_RATING;
+  const baseCanRate = !room.isCodeRoom && room.msgCount >= MIN_MESSAGES_FOR_RATING;
+  const aIsReporter = reason === 'reported' && endedBySocketId === room.aSocketId;
+  const bIsReporter = reason === 'reported' && endedBySocketId === room.bSocketId;
+  const canRateA = !room.isCodeRoom && (baseCanRate || aIsReporter);
+  const canRateB = !room.isCodeRoom && (baseCanRate || bIsReporter);
 
   io.to(room.aSocketId).emit('chat:ended', {
     reason,
     bySelf: endedBySocketId === room.aSocketId,
-    canRate,
-    partnerId: canRate ? room.bUserId : null,
+    canRate: canRateA,
+    quickReport: aIsReporter,
+    partnerId: canRateA ? room.bUserId : null,
     partnerCard: room.bCard
   });
 
   io.to(room.bSocketId).emit('chat:ended', {
     reason,
     bySelf: endedBySocketId === room.bSocketId,
-    canRate,
-    partnerId: canRate ? room.aUserId : null,
+    canRate: canRateB,
+    quickReport: bIsReporter,
+    partnerId: canRateB ? room.aUserId : null,
     partnerCard: room.aCard
   });
 }
@@ -578,6 +651,11 @@ io.on('connection', (socket) => {
   socket.on('chat:end', () => {
     const roomId = socketToRoom.get(socket.id);
     if (roomId) endRoom(roomId, socket.id, 'ended');
+  });
+
+  socket.on('chat:report', () => {
+    const roomId = socketToRoom.get(socket.id);
+    if (roomId) endRoom(roomId, socket.id, 'reported');
   });
 
   // 8. Post-Chat Binance-Style Rating & Gender/Harassment Report

@@ -6,11 +6,20 @@
   <title>TrueStranger — বাংলাদেশের ট্রাস্ট-ভেরিফায়েড অ্যানোনিমাস চ্যাট</title>
   <meta name="description" content="পরিচয় গোপন রেখেই বাংলাদেশের ক্যাম্পাস ও পেশাভিত্তিক অ্যানোনিমাস চ্যাট। ট্রাস্ট স্কোর, কিওয়ার্ড ম্যাচিং ও স্ট্রেঞ্জার কোডসহ।" />
   <meta name="theme-color" content="#090b10" />
+  <!-- Open Graph / Social Share Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="TrueStranger" />
+  <meta property="og:title" content="TrueStranger — বাংলাদেশের ট্রাস্ট-ভেরিফায়েড অ্যানোনিমাস চ্যাট" />
+  <meta property="og:description" content="পরিচয় গোপন, কিন্তু মানুষ আসল — ক্যাম্পাস, পেশা ও কিওয়ার্ড মিলিয়ে কথা বলো। জিরো মেসেজ স্টোরেজ, ট্রাস্ট স্কোর ও স্ট্রেঞ্জার কোডসহ।" />
+  <meta property="og:url" content="https://truestranger.onrender.com/" />
+  <meta property="og:locale" content="bn_BD" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="TrueStranger — বাংলাদেশের অ্যানোনিমাস চ্যাট" />
+  <meta name="twitter:description" content="ক্যাম্পাস, পেশা ও কিওয়ার্ড মিলিয়ে ট্রাস্ট-স্কোরড অ্যানোনিমাস চ্যাট।" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -142,7 +151,9 @@
       </div>
       <h2 id="searchingTitle">TrueStranger খোঁজা হচ্ছে...</h2>
       <p class="searching-sub" id="searchingSubtitle">তোমার কিওয়ার্ড অনুযায়ী ম্যাচ খোঁজা হচ্ছে</p>
+      <p class="searching-tip hidden" id="searchingQuietTip">এখন অনলাইনে অন্য কেউ নেই — বন্ধু বা ক্যাম্পাস গ্রুপে লিংক শেয়ার করলে সাথে সাথে ম্যাচ হবে!</p>
       <div class="searching-actions">
+        <button id="shareInviteBtn" class="secondary-btn hidden">🔗 লিংক শেয়ার করো</button>
         <button id="widenSearchBtn" class="secondary-btn hidden">পুরো বাংলাদেশ থেকে খুঁজো</button>
         <button id="cancelSearchBtn" class="danger-outline-btn">বাতিল করো</button>
       </div>
@@ -163,6 +174,7 @@
           <button id="saveStrangerBtn" class="save-btn" title="মিউচুয়াল সেভ (দুইজনে টিক দিলে কোড আনলক হবে)">
             <span id="saveBtnIcon">☐</span> Save
           </button>
+          <button id="reportChatBtn" class="report-btn" title="অশালীন আচরণ রিপোর্ট ও চ্যাট বন্ধ করো" aria-label="Report Stranger">🚩</button>
           <button id="endChatBtn" class="end-btn">End</button>
         </div>
       </div>

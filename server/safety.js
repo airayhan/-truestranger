@@ -4,10 +4,13 @@ const SERVER_SECRET = process.env.SERVER_SECRET || 'truestranger-dev-secret-chan
 const BLOCK_LINKS = (process.env.BLOCK_LINKS ?? 'true') === 'true';
 const BLOCK_PHONE_NUMBERS = (process.env.BLOCK_PHONE_NUMBERS ?? 'true') === 'true';
 
-// Common abusive words (English + Banglish) - keeps chats respectful
+// Common abusive words (English + Banglish + Bengali) - keeps chats respectful
 const BANNED_WORDS = [
   'madarchod', 'banchod', 'behenchod', 'khanki', 'magi', 'chuda', 'chudi',
-  'chodna', 'haramjada', 'kuttar baccha', 'motherfucker', 'fuck you', 'bitch', 'slut', 'whore'
+  'chodna', 'chudbo', 'chudai', 'haramjada', 'haramzadi', 'kuttar baccha',
+  'shuarer baccha', 'suorer baccha', 'bessa', 'beshya', 'randi', 'hijra',
+  'motherfucker', 'fuck you', 'bitch', 'slut', 'whore', 'bastard', 'dickhead',
+  'মাদারচোদ', 'বানচোদ', 'খানকি', 'মাগি', 'চোদনা', 'হারামজাদা', 'কুত্তার বাচ্চা', 'বেশ্যা'
 ];
 
 const URL_REGEX = /(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|bd|xyz|io|me|gg|t\.me|wa\.me|fb\.com|instagram\.com))\S*/gi;

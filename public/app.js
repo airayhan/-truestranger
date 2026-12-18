@@ -59,11 +59,27 @@
     partnerWantsSave: false,
     codeUnlocked: false,
     feedbackPartnerId: null,
-    selectedVote: null
+    selectedVote: null,
+    onlineCount: 0
   };
 
   const $ = (id) => document.getElementById(id);
-  const socket = io();
+  const socket = io({ transports: ['websocket', 'polling'] });
+
+  // Load Google Fonts asynchronously so initial render is never blocked
+  (() => {
+    const fontLink = document.createElement('link');
+    fontLink.rel = 'stylesheet';
+    fontLink.href = 'https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap';
+    document.head.appendChild(fontLink);
+  })();
+
+  // Register PWA Service Worker for instant repeat opens
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
 
   // --- Theme ---
   function applyTheme(theme) {
@@ -407,7 +423,31 @@
   });
 
   socket.on('online:count', (count) => {
-    $('onlineCount').textContent = count;
+    state.onlineCount = Number(count) || 0;
+    $('onlineCount').textContent = state.onlineCount;
+    updateQuietQueueTip();
+  });
+
+  function updateQuietQueueTip() {
+    const isSearching = !$('searchingView').classList.contains('hidden');
+    const isQuiet = isSearching && state.onlineCount <= 1;
+    $('searchingQuietTip').classList.toggle('hidden', !isQuiet);
+    $('shareInviteBtn').classList.toggle('hidden', !isQuiet);
+  }
+
+  $('shareInviteBtn').addEventListener('click', async () => {
+    const shareUrl = window.location.origin;
+    const shareText = 'TrueStranger-এ অ্যানোনিমাস চ্যাট করো (বাংলাদেশের ক্যাম্পাস ও কিওয়ার্ড ম্যাচিং): ' + shareUrl;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'TrueStranger', text: shareText, url: shareUrl });
+      } else {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast('লিংক কপি হয়েছে! বন্ধু বা গ্রুপে শেয়ার করো।');
+      }
+    } catch {
+      showToast('লিংক কপি করা যায়নি।');
+    }
   });
 
   // --- Start Matching ---
@@ -436,6 +476,7 @@
           : 'পুরো বাংলাদেশ থেকে ম্যাচ খোঁজা হচ্ছে';
         $('searchingSubtitle').textContent = filterDesc;
         $('widenSearchBtn').classList.add('hidden');
+        updateQuietQueueTip();
 
         clearTimeout(state.widenTimer);
         if (state.targetTags.length > 0 || state.targetGender !== 'any') {
@@ -585,6 +626,7 @@
     const saveBtn = $('saveStrangerBtn');
     saveBtn.classList.toggle('hidden', isCodeRoom);
     saveBtn.classList.remove('active');
+    $('reportChatBtn').classList.toggle('hidden', isCodeRoom);
     $('saveBtnIcon').textContent = '☐';
     $('saveBanner').classList.add('hidden');
 
@@ -702,24 +744,32 @@
     socket.emit('chat:end');
   });
 
-  socket.on('chat:ended', ({ bySelf, canRate, partnerId }) => {
+  $('reportChatBtn').addEventListener('click', () => {
+    socket.emit('chat:report');
+  });
+
+  socket.on('chat:ended', ({ bySelf, canRate, quickReport, partnerId }) => {
     showView('lobbyView');
-    showToast(bySelf ? 'চ্যাট শেষ করেছো। সব মেসেজ মুছে গেছে।' : 'অপরজন চ্যাট শেষ করেছে। সব মেসেজ মুছে গেছে।');
+    if (quickReport) {
+      showToast('চ্যাট বন্ধ করা হয়েছে। এখন রিপোর্ট সাবমিট করো।');
+    } else {
+      showToast(bySelf ? 'চ্যাট শেষ করেছো। সব মেসেজ মুছে গেছে।' : 'অপরজন চ্যাট শেষ করেছে। সব মেসেজ মুছে গেছে।');
+    }
 
     if (canRate && partnerId) {
-      openFeedbackModal(partnerId);
+      openFeedbackModal(partnerId, Boolean(quickReport));
     }
   });
 
   // --- Post-Chat Binance-Style Feedback ---
-  function openFeedbackModal(partnerId) {
+  function openFeedbackModal(partnerId, presetHarassment = false) {
     state.feedbackPartnerId = partnerId;
-    state.selectedVote = null;
+    state.selectedVote = presetHarassment ? 'negative' : null;
     $('votePositiveBtn').classList.remove('selected');
-    $('voteNegativeBtn').classList.remove('selected');
+    $('voteNegativeBtn').classList.toggle('selected', presetHarassment);
     $('reportFakeGender').checked = false;
-    $('reportHarassment').checked = false;
-    $('submitFeedbackBtn').disabled = true;
+    $('reportHarassment').checked = presetHarassment;
+    $('submitFeedbackBtn').disabled = !presetHarassment;
     $('feedbackModal').classList.remove('hidden');
   }
 

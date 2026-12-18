@@ -2,9 +2,9 @@ name: Keep TrueStranger Awake
 
 on:
   schedule:
-    # Ping every 10 minutes to keep Render Free Tier awake (750 hrs/month free covers 24/7)
+    # Ping every 5 minutes to reduce GitHub Actions cron jitter keeping Render Free Tier awake
     # and keep Supabase Free Tier active (throttled to 1 tiny DB ping every 6 hours)
-    - cron: '*/10 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 jobs:
