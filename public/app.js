@@ -1,9 +1,34 @@
 (() => {
-  const PRESET_TAGS = [
-    'RU', 'RUET', 'RMC', 'Rajshahi College', 'Rajshahi',
-    'DU', 'BUET', 'JU', 'CU', 'SUST', 'NSU', 'BRACU', 'Dhaka',
-    'Developer', 'Marketing', 'Designer', 'Freelancer', 'Business', 'Medical', 'Student'
+  const TAG_CATEGORIES = [
+    {
+      id: 'university',
+      label: '🎓 ইউনিভার্সিটি',
+      tags: ['RU', 'RUET', 'RMC', 'DU', 'BUET', 'JU', 'CU', 'SUST', 'NSU', 'BRACU', 'NU']
+    },
+    {
+      id: 'admission',
+      label: '📚 কলেজ ও এডমিশন',
+      tags: [
+        'Admission', 'HSC', 'College', 'Varsity Aspirant',
+        'Medical Aspirant', 'Engineering Aspirant', 'Rajshahi College', 'Dhaka College'
+      ]
+    },
+    {
+      id: 'profession',
+      label: '💼 পেশা ও স্কিল',
+      tags: ['Developer', 'Marketing', 'Designer', 'Freelancer', 'Business', 'BCS / Job', 'Medical', 'Student']
+    },
+    {
+      id: 'city',
+      label: '📍 শহর',
+      tags: ['Rajshahi', 'Dhaka', 'Chattogram', 'Sylhet', 'Khulna', 'Rangpur', 'Barishal']
+    }
   ];
+
+  const activeCategory = {
+    myTagPresets: 'university',
+    targetTagPresets: 'university'
+  };
 
   const STORAGE_KEYS = {
     userId: 'ts_anon_user_id',
@@ -107,7 +132,7 @@
       state.recoveryKey || 'আগের সেশন থেকে রিস্টোর করা (নতুন কোড তৈরি হয়নি)';
   }
 
-  // --- Render Presets & Selected Tags ---
+  // --- Render Categorized Presets & Selected Tags ---
   function renderTagSection(presetsElId, selectedElId, tagArray, storageKey) {
     const presetsEl = $(presetsElId);
     const selectedEl = $(selectedElId);
@@ -115,8 +140,28 @@
     selectedEl.innerHTML = '';
 
     const lowerSet = new Set(tagArray.map((t) => t.toLowerCase()));
+    const currentCatId = activeCategory[presetsElId] || 'university';
 
-    PRESET_TAGS.forEach((tag) => {
+    // Category tabs bar
+    const tabsBar = document.createElement('div');
+    tabsBar.className = 'cat-tabs';
+    tabsBar.style.width = '100%';
+    TAG_CATEGORIES.forEach((cat) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'cat-tab' + (cat.id === currentCatId ? ' active' : '');
+      tab.textContent = cat.label;
+      tab.addEventListener('click', () => {
+        activeCategory[presetsElId] = cat.id;
+        renderTagSection(presetsElId, selectedElId, tagArray, storageKey);
+      });
+      tabsBar.appendChild(tab);
+    });
+    presetsEl.appendChild(tabsBar);
+
+    const activeCat = TAG_CATEGORIES.find((c) => c.id === currentCatId) || TAG_CATEGORIES[0];
+
+    activeCat.tags.forEach((tag) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'chip' + (lowerSet.has(tag.toLowerCase()) ? ' selected' : '');
