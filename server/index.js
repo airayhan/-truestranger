@@ -41,12 +41,21 @@ app.use(
 app.use(express.json({ limit: '16kb' }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-app.get('/health', (_req, res) => {
+app.get('/health', async (req, res) => {
+  let dbPing = null;
+  if (req.query.db === '1') {
+    try {
+      dbPing = await db.pingDatabase(false);
+    } catch {
+      dbPing = { ok: false };
+    }
+  }
   res.json({
     ok: true,
     service: 'TrueStranger',
     storage: db.USE_SUPABASE ? 'supabase' : 'local_json',
-    online: io.engine.clientsCount
+    online: io.engine.clientsCount,
+    ...(dbPing ? { dbPing } : {})
   });
 });
 

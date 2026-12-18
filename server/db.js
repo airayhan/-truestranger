@@ -389,8 +389,23 @@ async function banIpHash(ipHash, hours = 24, reason = 'harassment_reports') {
   return record;
 }
 
+let lastDbPingAt = 0;
+async function pingDatabase(force = false) {
+  if (!USE_SUPABASE) return { ok: true, mode: 'local_json' };
+  const now = Date.now();
+  // Throttle DB keep-alive ping to at most once every 6 hours so Supabase stays active with minimal queries
+  if (!force && now - lastDbPingAt < 6 * 60 * 60 * 1000) {
+    return { ok: true, mode: 'supabase', cached: true };
+  }
+  const { error } = await supabase.from('ts_anon_users').select('id', { count: 'exact', head: true });
+  if (error) return { ok: false, mode: 'supabase', error: error.message };
+  lastDbPingAt = now;
+  return { ok: true, mode: 'supabase', pingedAt: new Date(now).toISOString() };
+}
+
 module.exports = {
   USE_SUPABASE,
+  pingDatabase,
   getUserById,
   createAnonUser,
   restoreByRecoveryKey,
