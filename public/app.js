@@ -38,7 +38,16 @@
     targetGender: 'ts_target_gender',
     targetTags: 'ts_target_tags',
     theme: 'ts_theme',
-    agreed: 'ts_agreed'
+    agreed: 'ts_agreed',
+    quickEmoji: 'ts_quick_emoji'
+  };
+
+  const EMOJI_PALETTE = ['❤️', '👋', '😊', '✨', '☕', '🌸', '🥰', '😂', '🔥', '🌙', '🎵', '🥺', '😌', '🫶', '💫', '🌹'];
+  const THEME_COLORS = {
+    rose: '#110b14',
+    sunset: '#140e0d',
+    midnight: '#0c0e18',
+    blush: '#fcf6f9'
   };
 
   const state = {
@@ -60,19 +69,14 @@
     codeUnlocked: false,
     feedbackPartnerId: null,
     selectedVote: null,
-    onlineCount: 0
+    onlineCount: 0,
+    quickEmoji: localStorage.getItem(STORAGE_KEYS.quickEmoji) || '❤️',
+    emojiSetMode: false,
+    lastMsgSender: null
   };
 
   const $ = (id) => document.getElementById(id);
   const socket = io({ transports: ['websocket', 'polling'] });
-
-  // Load Google Fonts asynchronously so initial render is never blocked
-  (() => {
-    const fontLink = document.createElement('link');
-    fontLink.rel = 'stylesheet';
-    fontLink.href = 'https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap';
-    document.head.appendChild(fontLink);
-  })();
 
   // Register PWA Service Worker for instant repeat opens
   if ('serviceWorker' in navigator) {
@@ -81,17 +85,68 @@
     });
   }
 
-  // --- Theme ---
-  function applyTheme(theme) {
+  // --- Multi-Theme System (Velvet Rose, Golden Hour, Midnight Velvet, Soft Blush) ---
+  function normalizeTheme(t) {
+    if (t === 'dark') return 'rose';
+    if (t === 'light') return 'blush';
+    return THEME_COLORS[t] ? t : 'rose';
+  }
+
+  function applyTheme(rawTheme) {
+    const theme = normalizeTheme(rawTheme);
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(STORAGE_KEYS.theme, theme);
-    $('themeIcon').textContent = theme === 'dark' ? '☀️' : '🌙';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', THEME_COLORS[theme]);
+    document.querySelectorAll('.theme-option').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themeChoice === theme);
+    });
   }
-  applyTheme(localStorage.getItem(STORAGE_KEYS.theme) || 'dark');
-  $('themeBtn').addEventListener('click', () => {
-    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
+  applyTheme(localStorage.getItem(STORAGE_KEYS.theme) || 'rose');
+
+  const themePopover = $('themePopover');
+  $('themeBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    themePopover.classList.toggle('hidden');
   });
+  document.querySelectorAll('.theme-option').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.dataset.themeChoice);
+      themePopover.classList.add('hidden');
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (!themePopover.classList.contains('hidden') && !e.target.closest('.theme-menu-wrap')) {
+      themePopover.classList.add('hidden');
+    }
+  });
+
+  // --- Setup Card Tabs (Me / Target) ---
+  document.querySelectorAll('.setup-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.setupTab;
+      document.querySelectorAll('.setup-tab').forEach((t) => {
+        const active = t.dataset.setupTab === target;
+        t.classList.toggle('active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      $('setupPanelMe').classList.toggle('hidden', target !== 'me');
+      $('setupPanelTarget').classList.toggle('hidden', target !== 'target');
+    });
+  });
+
+  function updateTagTabBadges() {
+    const myB = $('myTagCountBadge');
+    const tgB = $('targetTagCountBadge');
+    if (myB) {
+      myB.textContent = state.myTags.length;
+      myB.classList.toggle('hidden', state.myTags.length === 0);
+    }
+    if (tgB) {
+      tgB.textContent = state.targetTags.length;
+      tgB.classList.toggle('hidden', state.targetTags.length === 0);
+    }
+  }
 
   // --- Toast ---
   let toastTimer = null;
@@ -113,18 +168,18 @@
   // --- Format Trust Helpers ---
   function formatTrustPill(trust) {
     if (!trust || trust.totalVotes === 0) {
-      return { text: '🆕 New User', cls: 'new' };
+      return { text: 'New User', cls: 'new' };
     }
     if (trust.badge === 'trusted') {
-      return { text: `✅ ${trust.score}% Trusted`, cls: 'trusted' };
+      return { text: `${trust.score}% Trusted`, cls: 'trusted' };
     }
     if (trust.badge === 'neutral') {
-      return { text: `🟡 ${trust.score}% Positive`, cls: 'neutral' };
+      return { text: `${trust.score}% Positive`, cls: 'neutral' };
     }
     if (trust.badge === 'risky') {
-      return { text: `⚠️ ${trust.score}% Low Trust`, cls: 'risky' };
+      return { text: `${trust.score}% Low Trust`, cls: 'risky' };
     }
-    return { text: `👍 ${trust.score}% (${trust.totalVotes})`, cls: 'new' };
+    return { text: `${trust.score}% (${trust.totalVotes})`, cls: 'new' };
   }
 
   function formatGender(g) {
@@ -214,6 +269,7 @@
       pill.appendChild(rm);
       selectedEl.appendChild(pill);
     });
+    updateTagTabBadges();
   }
 
   function addCustomTag(inputId, tagArray, presetsElId, selectedElId, storageKey) {
@@ -367,6 +423,12 @@
   document.querySelectorAll('.close-x').forEach((btn) => {
     btn.addEventListener('click', () => {
       $(btn.dataset.close).classList.add('hidden');
+    });
+  });
+
+  ['savedModal', 'profileModal'].forEach((id) => {
+    $(id).addEventListener('click', (e) => {
+      if (e.target === $(id)) $(id).classList.add('hidden');
     });
   });
 
@@ -627,11 +689,17 @@
     saveBtn.classList.toggle('hidden', isCodeRoom);
     saveBtn.classList.remove('active');
     $('reportChatBtn').classList.toggle('hidden', isCodeRoom);
-    $('saveBtnIcon').textContent = '☐';
     $('saveBanner').classList.add('hidden');
 
+    state.lastMsgSender = null;
     $('messagesList').innerHTML = '';
     $('typingIndicator').classList.add('hidden');
+    $('emojiTray').classList.add('hidden');
+    $('emojiToggleBtn').classList.remove('active');
+    $('icebreakerBar').classList.remove('hidden');
+    $('chatInput').value = '';
+    syncComposerButtons();
+
     appendSystemMsg(
       isCodeRoom
         ? `প্রাইভেট রুম (${code}) কানেক্ট হয়েছে! কথা বলো।`
@@ -640,7 +708,27 @@
     $('chatInput').focus();
   });
 
+  function isEmojiOnly(text) {
+    const trimmed = String(text || '').trim();
+    if (!trimmed || trimmed.length > 14) return false;
+    try {
+      const stripped = trimmed.replace(/\s+/g, '');
+      return /^(?:\p{Extended_Pictographic}|\u200D|\uFE0F){1,3}$/u.test(stripped);
+    } catch {
+      return false;
+    }
+  }
+
+  function formatNowTime() {
+    try {
+      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  }
+
   function appendSystemMsg(text) {
+    state.lastMsgSender = 'system';
     const el = document.createElement('div');
     el.className = 'msg-system';
     el.textContent = text;
@@ -649,34 +737,117 @@
   }
 
   function appendChatMsg(text, who) {
-    const el = document.createElement('div');
-    el.className = `msg-bubble ${who}`;
-    el.textContent = text;
-    $('messagesList').appendChild(el);
+    $('icebreakerBar').classList.add('hidden');
+    const isGrouped = state.lastMsgSender === who;
+    state.lastMsgSender = who;
+
+    const row = document.createElement('div');
+    row.className = `msg-row ${who} ${isGrouped ? 'grouped' : 'new-group'}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'msg-bubble' + (isEmojiOnly(text) ? ' emoji-only' : '');
+    bubble.textContent = text;
+
+    const time = document.createElement('span');
+    time.className = 'msg-time';
+    time.textContent = formatNowTime();
+
+    row.append(bubble, time);
+    $('messagesList').appendChild(row);
     $('messagesList').scrollTop = $('messagesList').scrollHeight;
   }
 
-  $('chatForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const input = $('chatInput');
-    const text = input.value.trim();
-    if (!text) return;
+  function syncComposerButtons() {
+    const hasText = $('chatInput').value.trim().length > 0;
+    $('sendMsgBtn').classList.toggle('hidden', !hasText);
+    $('quickEmojiBtn').classList.toggle('hidden', hasText);
+    $('quickEmojiBtn').textContent = state.quickEmoji;
+  }
 
+  function sendChatMessage(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) return;
     socket.emit('chat:message', { text }, (res) => {
       if (!res?.ok) {
         showToast(res?.reason || 'মেসেজ পাঠানো যায়নি।');
         return;
       }
       appendChatMsg(res.text, 'me');
-      input.value = '';
+      $('chatInput').value = '';
+      syncComposerButtons();
       if (state.isTyping) {
         state.isTyping = false;
         socket.emit('chat:typing', { typing: false });
       }
     });
+  }
+
+  // --- Quick Emoji Tray & Icebreakers ---
+  function renderEmojiGrid() {
+    const grid = $('emojiGrid');
+    grid.innerHTML = '';
+    EMOJI_PALETTE.forEach((em) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'emoji-cell' + (em === state.quickEmoji ? ' is-quick' : '');
+      btn.textContent = em;
+      btn.addEventListener('click', () => {
+        if (state.emojiSetMode) {
+          state.quickEmoji = em;
+          localStorage.setItem(STORAGE_KEYS.quickEmoji, em);
+          state.emojiSetMode = false;
+          $('emojiSetModeBtn').classList.remove('active');
+          $('emojiSetModeBtn').textContent = 'কুইক-ইমোজি বদলাও';
+          syncComposerButtons();
+          renderEmojiGrid();
+          showToast(`কুইক-ইমোজি ${em} সেট করা হয়েছে!`);
+          return;
+        }
+        const input = $('chatInput');
+        if (input.value.trim().length === 0) {
+          sendChatMessage(em);
+          $('emojiTray').classList.add('hidden');
+          $('emojiToggleBtn').classList.remove('active');
+        } else {
+          input.value += em;
+          input.focus();
+          syncComposerButtons();
+        }
+      });
+      grid.appendChild(btn);
+    });
+  }
+  renderEmojiGrid();
+  syncComposerButtons();
+
+  $('emojiToggleBtn').addEventListener('click', () => {
+    const isHidden = $('emojiTray').classList.toggle('hidden');
+    $('emojiToggleBtn').classList.toggle('active', !isHidden);
+  });
+
+  $('emojiSetModeBtn').addEventListener('click', () => {
+    state.emojiSetMode = !state.emojiSetMode;
+    $('emojiSetModeBtn').classList.toggle('active', state.emojiSetMode);
+    $('emojiSetModeBtn').textContent = state.emojiSetMode ? 'যেকোনো ইমোজি ট্যাপ করো' : 'কুইক-ইমোজি বদলাও';
+  });
+
+  $('quickEmojiBtn').addEventListener('click', () => {
+    sendChatMessage(state.quickEmoji);
+  });
+
+  document.querySelectorAll('.ice-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      sendChatMessage(chip.dataset.ice);
+    });
+  });
+
+  $('chatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    sendChatMessage($('chatInput').value);
   });
 
   $('chatInput').addEventListener('input', () => {
+    syncComposerButtons();
     if (!state.isTyping) {
       state.isTyping = true;
       socket.emit('chat:typing', { typing: true });
@@ -702,7 +873,6 @@
     if (state.codeUnlocked) return;
     state.mySaveVote = !state.mySaveVote;
     $('saveStrangerBtn').classList.toggle('active', state.mySaveVote);
-    $('saveBtnIcon').textContent = state.mySaveVote ? '☑' : '☐';
     socket.emit('chat:toggle_save', { save: state.mySaveVote });
     updateSaveBanner();
   });

@@ -4,8 +4,8 @@
   "description": "বাংলাদেশের ট্রাস্ট-স্কোরড ও কিওয়ার্ড-ম্যাচড অ্যানোনিমাস চ্যাট",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#090b10",
-  "theme_color": "#090b10",
+  "background_color": "#110b14",
+  "theme_color": "#110b14",
   "lang": "bn",
   "icons": [
     {
