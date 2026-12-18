@@ -53,3 +53,6 @@ alter table public.ts_anon_users enable row level security;
 alter table public.ts_pair_ratings enable row level security;
 alter table public.ts_stranger_codes enable row level security;
 alter table public.ts_ip_bans enable row level security;
+
+grant usage on schema public to service_role;
+grant all privileges on table public.ts_anon_users, public.ts_pair_ratings, public.ts_stranger_codes, public.ts_ip_bans to service_role;
