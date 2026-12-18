@@ -146,7 +146,7 @@ html[data-theme="blush"] {
 }
 
 body {
-  font-family: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'Noto Sans Bengali', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   background: var(--bg);
   color: var(--text);
   min-height: 100dvh;
@@ -569,7 +569,7 @@ button, input {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', sans-serif;
   font-size: 12px;
   font-weight: 700;
   padding: 4px 11px;
@@ -874,7 +874,7 @@ input[type="text"]:focus {
   border-radius: 16px;
   background: var(--accent-gradient);
   color: #ffffff;
-  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', sans-serif;
   font-size: 15.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -1211,7 +1211,7 @@ input[type="text"]:focus {
 }
 
 .partner-name {
-  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', sans-serif;
   font-size: 14.5px;
   font-weight: 700;
   color: var(--text);
@@ -1787,7 +1787,7 @@ input[type="text"]:focus {
 }
 
 .trust-big-score {
-  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Bengali', sans-serif;
   font-size: 18px;
   font-weight: 700;
   margin-bottom: 3px;
